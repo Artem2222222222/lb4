@@ -63,6 +63,63 @@
    docker compose exec db psql -U corporate_is -d corporate_is -c "SELECT * FROM employees_employee;"
    ```
 
+## Запуск в Docker (лабораторная №4)
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+docker compose exec web python manage.py migrate
+docker compose exec web python manage.py createsuperuser
+```
+
+Стек: сервис `db` (`postgres:16`) с healthcheck `pg_isready` и сервис `web` — свой образ,
+приложение внутри работает **не от root** (`uid=1000(appuser)`).
+`web` стартует только после того, как база стала `healthy` (`depends_on: condition: service_healthy`),
+код примонтирован с хоста, поэтому правки видны в контейнере без пересборки.
+
+**Почему внутри compose база доступна по имени `db`, а не по `localhost`.**
+У каждого контейнера своя сетевая среда: `localhost` внутри `web` — это сам контейнер приложения,
+а не хост и не соседний контейнер. Compose создаёт общую сеть и регистрирует в ней DNS-имена
+сервисов, поэтому в `docker-compose.yml` переменная `DATABASE_URL` переопределяется на
+`postgres://...@db:5432/...`. Когда Django запущен на хосте в venv, он находится вне этой сети,
+и там адрес базы — `localhost:5432` из проброшенного порта.
+
+### Полезные команды
+
+| Команда | Что делает |
+|---|---|
+| `docker compose ps` | статус сервисов; у `db` должен быть `healthy` |
+| `docker compose logs -f web` | логи приложения |
+| `docker compose exec web python manage.py test` | тесты внутри контейнера |
+| `docker compose exec web python manage.py migrate` | миграции в контейнерной базе |
+| `docker compose up -d --build` | пересборка (нужна после правки зависимостей) |
+| `docker compose down` (`-v`) | остановить стек (с `-v` — вместе с томом данных) |
+
+Сервис `web` перезапускается сам (`restart: unless-stopped`), но healthcheck у приложения
+появится в лабораторной №7 вместе с эндпоинтом `/healthz/`: пока «контейнер запущен» не
+означает «приложение отвечает».
+
+Код в контейнер приходит монтированием (`.:/app`), поэтому файлы принадлежат учётной записи
+хоста, а не `appuser`. Для чтения это не мешает, но при записи (например, загруженные файлы
+или собранная статика) стоит помнить о правах — в лабораторной №7 такие вещи выносятся в том.
+
+### git-flow и проверки перед коммитом
+
+Ветки: `main` (релизы), `develop` (основная разработка, ветка по умолчанию), `feature/*`.
+Изменения попадают в `develop` через Pull Request, в `main` — слиянием релизных и hotfix-веток.
+Обе ветки защищены правилами репозитория: без Pull Request и одобрения туда не записать.
+
+`pre-commit` + `ruff` проверяют код до коммита: один раз выполняется `pre-commit install`,
+дальше хук запускается сам при каждом `git commit`. Проверить весь проект вручную:
+`pre-commit run --all-files`. Настройки ruff — в `pyproject.toml`, версия хука совпадает
+с версией в `requirements/dev.txt`, чтобы IDE и хук форматировали одинаково.
+
+### Зависимости
+
+`requirements/base.txt` — то, что нужно приложению; `requirements/dev.txt` добавляет инструменты
+разработки (`django-debug-toolbar`, `ruff`, `pre-commit`). Образ собирается с аргументом
+`REQUIREMENTS`, поэтому прод-образ можно собрать из `base.txt` без инструментов разработки.
+
 ## REST API (лабораторная №2)
 
 Модели `Department` и `Employee` (связь `ForeignKey`, `related_name="employees"`)
@@ -165,7 +222,9 @@ curl -X POST http://127.0.0.1:8000/api/employees/ \
 
 ```python
 phone = models.CharField("Телефон", max_length=20, blank=True)
-employee = models.OneToOneField("employees.Employee", on_delete=models.SET_NULL, null=True, blank=True, related_name="user")
+employee = models.OneToOneField(
+    "employees.Employee", on_delete=models.SET_NULL, null=True, blank=True, related_name="user"
+)
 ```
 
 Подключена через `AUTH_USER_MODEL = "accounts.User"`, зарегистрирована в админке

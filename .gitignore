@@ -26,3 +26,5 @@ media/
 # Служебное
 .tmp/
 pgdata/
+.pre-commit/
+.ruff_cache/

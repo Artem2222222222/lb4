@@ -17,7 +17,8 @@ class EmployeeViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         employee = serializer.save()
-        # Параметры через %s, а не f-строка: логгер подставит их только если сообщение будет выведено.
+        # Параметры через %s, а не f-строка: логгер подставит их только если
+        # сообщение действительно будет выведено.
         logger.info(
             "Создан сотрудник %s (id=%s), пользователь: %s",
             employee.full_name,
