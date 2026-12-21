@@ -17,6 +17,7 @@ services:
       retries: 10
 
   web:
+    restart: unless-stopped
     build:
       context: .
       args:
