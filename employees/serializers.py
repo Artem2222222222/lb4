@@ -10,9 +10,7 @@ class DepartmentSerializer(serializers.ModelSerializer):
 
 
 class EmployeeSerializer(serializers.ModelSerializer):
-    department_name = serializers.CharField(
-        source="department.name", read_only=True, default=None
-    )
+    department_name = serializers.CharField(source="department.name", read_only=True, default=None)
 
     class Meta:
         model = Employee

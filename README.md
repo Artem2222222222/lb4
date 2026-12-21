@@ -165,7 +165,9 @@ curl -X POST http://127.0.0.1:8000/api/employees/ \
 
 ```python
 phone = models.CharField("Телефон", max_length=20, blank=True)
-employee = models.OneToOneField("employees.Employee", on_delete=models.SET_NULL, null=True, blank=True, related_name="user")
+employee = models.OneToOneField(
+    "employees.Employee", on_delete=models.SET_NULL, null=True, blank=True, related_name="user"
+)
 ```
 
 Подключена через `AUTH_USER_MODEL = "accounts.User"`, зарегистрирована в админке
